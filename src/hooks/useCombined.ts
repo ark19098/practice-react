@@ -479,3 +479,88 @@ export type FormAction =
     | { type: 'RESET' }
 
 ---------------------------------------------------------------
+
+const CatalogPage = lazy(() => import('./CatalogPage'))
+const AnalyticsPage = lazy(() =>
+  // Named export — demonstrates how to lazy-load non-default exports
+  import('./AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })),
+)
+
+------------------------------------------------
+
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+
+interface ModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  title?: string;
+  children: React.ReactNode;
+}
+
+export default function Modal({ isOpen, onClose, title, children }: ModalProps) {
+  // 1. Handle Escape key to close
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    
+    if (isOpen) {
+      document.addEventListener('keydown', handleEscape);
+    }
+    
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isOpen, onClose]);
+
+  // 2. Lock body scroll when modal is open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    
+    // Cleanup function in case component unmounts while open
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [isOpen]);
+
+  // 3. Early return if not open
+  if (!isOpen) return null;
+
+  // 4. Use Portal to append directly to document.body
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm transition-opacity"
+      onClick={onClose} // Clicking the backdrop triggers close
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="relative w-full max-w-md scale-100 rounded-xl bg-white p-6 shadow-2xl transition-transform"
+        onClick={(e) => e.stopPropagation()} // Prevent clicks inside the modal from bubbling up to the backdrop
+      >
+        {/* Header Area */}
+        <div className="mb-4 flex items-center justify-between">
+          {title && <h2 className="text-xl font-semibold text-gray-900">{title}</h2>}
+          <button
+            onClick={onClose}
+            className="rounded-full p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            aria-label="Close modal"
+          >
+            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Content Area */}
+        <div className="text-gray-600">
+          {children}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
